@@ -21,15 +21,23 @@ Return ONLY a JSON array. Each item must have:
 Cover positive, negative, edge, UI and API scenarios. Generate 8-12 cases.`;
 }
 
-export async function generateWithAI(story, apiKey) {
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+// Any OpenAI-compatible provider works: OpenAI, Groq (free), Gemini (free), OpenRouter.
+const PROVIDERS = {
+  openai: { url: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini" },
+  groq: { url: "https://api.groq.com/openai/v1/chat/completions", model: "openai/gpt-oss-120b" },
+  gemini: { url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", model: "gemini-2.5-flash" },
+};
+
+export async function generateWithAI(story, apiKey, provider = "openai") {
+  const p = PROVIDERS[provider] || PROVIDERS.openai;
+  const res = await fetch(p.url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+      model: process.env.AI_MODEL || p.model,
       messages: [{ role: "user", content: buildPrompt(story) }],
       temperature: 0.4,
     }),
@@ -61,7 +69,11 @@ export function generateDemo(story) {
 }
 
 export async function generateTestCases(story) {
-  const key = process.env.OPENAI_API_KEY;
-  if (key) return { source: "ai", cases: await generateWithAI(story, key) };
-  return { source: "demo (rule-based, set OPENAI_API_KEY for AI mode)", cases: generateDemo(story) };
+  if (process.env.GROQ_API_KEY)
+    return { source: "ai (Groq, free)", cases: await generateWithAI(story, process.env.GROQ_API_KEY, "groq") };
+  if (process.env.GEMINI_API_KEY)
+    return { source: "ai (Gemini, free)", cases: await generateWithAI(story, process.env.GEMINI_API_KEY, "gemini") };
+  if (process.env.OPENAI_API_KEY)
+    return { source: "ai (OpenAI)", cases: await generateWithAI(story, process.env.OPENAI_API_KEY, "openai") };
+  return { source: "demo (rule-based, set GROQ_API_KEY or GEMINI_API_KEY for free AI mode)", cases: generateDemo(story) };
 }

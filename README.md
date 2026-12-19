@@ -32,7 +32,12 @@ npm run demo
 # Your own story
 node src/index.js "As a user, I want to search products by name"
 
-# AI mode (LLM-generated cases)
+# AI mode with a FREE model (no credit card):
+#   Groq   -> free key from console.groq.com (1,000 requests/day)
+GROQ_API_KEY=gsk_... node src/index.js "As a user, I want to reset my password"
+#   Gemini -> free key from aistudio.google.com
+GEMINI_API_KEY=... node src/index.js "As a user, I want to reset my password"
+#   OpenAI (paid)
 OPENAI_API_KEY=sk-... node src/index.js "As a user, I want to reset my password"
 ```
 
