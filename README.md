@@ -16,6 +16,11 @@ test-case design time by 40% and regression effort by 35%).
 | 🔍 **AI Failure Analyzer** | Classifies failures as **bug / flaky / environment / locator** with a suggested action and optional AI root-cause explanation |
 | 🧱 **Page Object Model** | `BasePage` + page objects, custom fixtures, central test data |
 | 🌐 **E2E + API tests** | Real runnable tests against saucedemo.com and JSONPlaceholder |
+| 📸 **Visual Testing** | `toHaveScreenshot` baselines for the login page/form/error state + a dependency-free PNG diff helper for CI triage |
+| 📜 **API Contract Testing** | Schema validator (required fields, types, nested objects, arrays, enums) reporting *every* violation at once |
+| 🎲 **Test Data Factory** | Realistic seeded users/products/orders — same seed, same data, reproducible failures |
+| 🖥️ **Cross-Browser + Mobile** | Chromium, Firefox, WebKit and Pixel 5 projects; CI runs Chromium + API for fast feedback |
+| 📊 **Report Summary** | Allure-style pass/fail/flaky counts + slowest tests from the Playwright JSON report |
 | ⚙️ **CI** | GitHub Actions runs unit + Playwright tests and uploads the HTML report |
 
 Free AI included: works with **Groq** or **Gemini** free API keys
@@ -24,27 +29,35 @@ Free AI included: works with **Groq** or **Gemini** free API keys
 ## Architecture
 
 ```
-├── playwright.config.js        # projects: chromium (E2E) + api, HTML/JSON reporters
+├── playwright.config.js        # chromium/firefox/webkit/mobile-chrome/api, visual diff config
 ├── pages/
 │   ├── BasePage.js             # common actions via self-healing locators
 │   └── LoginPage.js            # Page Object (saucedemo.com)
 ├── fixtures/
 │   └── test-fixtures.js        # injects page objects into tests
 ├── utils/
-│   └── test-data.js            # users & API payloads
+│   ├── test-data.js            # users & API payloads
+│   └── data-factory.js         # seeded realistic users/products/orders
 ├── src/
 │   ├── generator.js            # AI / rule-based test-case generation
 │   ├── playwright-export.js    # cases -> Playwright spec + Markdown table
 │   ├── self-healing.js         # locator healing strategies + AI suggestion
 │   ├── failure-analyzer.js     # failure classification + AI explanation
 │   ├── analyze.js              # CLI for the failure analyzer
+│   ├── visual-diff.js          # PNG dimension/size/diff-% helper (no deps)
+│   ├── contract-validator.js   # API response schema validation
+│   ├── report-summary.js       # pass/fail/flaky + slowest from JSON report
 │   └── index.js                # CLI for the test-case generator
 ├── tests/
 │   ├── e2e/login.spec.js       # positive/negative login tests
 │   ├── api/posts.api.spec.js   # REST API tests (Playwright request)
+│   ├── api/contract.api.spec.js# API contract tests (nested schemas)
+│   ├── visual/homepage.visual.spec.js  # screenshot baselines
 │   ├── generator.test.js       # unit tests
 │   ├── self-healing.test.js    # unit tests (fake page)
-│   └── failure-analyzer.test.js
+│   ├── failure-analyzer.test.js
+│   ├── visual-diff.test.js / contract-validator.test.js
+│   └── data-factory.test.js / report-summary.test.js
 └── .github/workflows/playwright.yml
 ```
 
@@ -62,7 +75,11 @@ npm test
 # E2E + API tests
 npm run test:e2e
 npm run test:api
+npm run test:contract             # API contract tests only
+npm run test:visual               # visual regression (first run: --update-snapshots)
+npm run test:cross-browser        # chromium + firefox + webkit + mobile-chrome
 npm run report                    # open HTML report
+npm run summary                   # pass/fail/flaky + slowest tests (after a run)
 ```
 
 ### AI test-case generation
@@ -99,12 +116,20 @@ With a Groq/Gemini/OpenAI key set, you also get an AI root-cause explanation.
   free; AI only adds explanation when a key is available.
 - **No lock-in** — any OpenAI-compatible provider works; everything
   degrades gracefully with no key at all.
+- **Seeded test data** — factory data is deterministic, so a failure
+  replays exactly instead of vanishing on re-run.
+- **Contracts over status codes** — API tests assert the response shape
+  the frontend depends on, and report all violations in one pass.
+- **Fast CI, full matrix on demand** — CI runs Chromium + API; the
+  cross-browser/mobile matrix runs locally or before release.
+- **Visual diffs are reviewed, not auto-accepted** — 1% pixel tolerance
+  for rendering noise, animations disabled, baselines updated manually.
 
 ## Roadmap
 
 - [ ] Page Object generation from a live page (Playwright codegen + AI cleanup)
 - [ ] Jira integration: generate cases directly from a ticket
-- [ ] Visual regression with AI diff summary
+- [ ] AI summary of visual diffs (what changed, in words)
 - [ ] Flakiness dashboard from CI history
 
 ## Author
