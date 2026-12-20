@@ -6,9 +6,12 @@ import { toPlaywrightSpec, toMarkdownTable } from "./playwright-export.js";
 const args = process.argv.slice(2);
 const demoStory =
   "As a user, I want to login with email and password so that I can access my dashboard";
-const story = args.includes("--demo") || args.length === 0 ? demoStory : args.join(" ");
+const countIdx = args.indexOf("--count");
+const count = countIdx >= 0 ? parseInt(args[countIdx + 1], 10) : undefined;
+const storyArgs = countIdx >= 0 ? args.filter((_, j) => j !== countIdx && j !== countIdx + 1) : args;
+const story = storyArgs.includes("--demo") || storyArgs.length === 0 ? demoStory : storyArgs.join(" ");
 
-const { source, cases } = await generateTestCases(story);
+const { source, cases } = await generateTestCases(story, count);
 
 console.log(`\nUser story: ${story}`);
 console.log(`Generated ${cases.length} test cases (source: ${source})\n`);
