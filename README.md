@@ -22,6 +22,8 @@ test-case design time by 40% and regression effort by 35%).
 | 🎲 **Test Data Factory** | Realistic seeded users/products/orders — same seed, same data, reproducible failures |
 | 🖥️ **Cross-Browser + Mobile** | Chromium, Firefox, WebKit and Pixel 5 projects; CI runs Chromium + API for fast feedback |
 | 📊 **Report Summary** | Allure-style pass/fail/flaky counts + slowest tests from the Playwright JSON report |
+| 🎲 **Flaky Test Detector** | Analyses run history (multiple Playwright JSON reports) and classifies each test stable-pass / stable-fail / flaky with a flakiness score and action — quarantine, fix the locator, or file a real bug. Stable-fail is never quarantined |
+| 🎯 **AI Test Prioritizer** | Given changed files, ranks which tests to run first — import dependencies, area/keyword impact rules, optional AI re-ranking — and prints a ready-to-run command |
 | ⚙️ **CI** | GitHub Actions runs unit + Playwright tests and uploads the HTML report |
 
 Free AI included: works with **Groq** or **Gemini** free API keys
@@ -51,6 +53,10 @@ Free AI included: works with **Groq** or **Gemini** free API keys
 │   ├── visual-diff.js          # PNG dimension/size/diff-% helper (no deps)
 │   ├── contract-validator.js   # API response schema validation
 │   ├── report-summary.js       # pass/fail/flaky + slowest from JSON report
+│   ├── flaky-detector.js       # run history -> stable/flaky classification + actions
+│   ├── flaky-cli.js            # CLI for the flaky detector (--demo, --fail-on-flaky)
+│   ├── test-prioritizer.js     # changed files -> ranked tests (rules + AI)
+│   ├── prioritize-cli.js       # CLI for the test prioritizer
 │   └── index.js                # CLI for the test-case generator
 ├── tests/
 │   ├── e2e/login.spec.js       # positive/negative login tests
@@ -61,6 +67,8 @@ Free AI included: works with **Groq** or **Gemini** free API keys
 │   ├── self-healing.test.js    # unit tests (fake page)
 │   ├── failure-analyzer.test.js
 │   ├── bug-report.test.js      # severity mapping, markdown, failures->bugs
+│   ├── flaky-detector.test.js  # classification, score, quarantine policy
+│   ├── test-prioritizer.test.js# impact rules, AI re-ranking, inventory scan
 │   ├── visual-diff.test.js / contract-validator.test.js
 │   └── data-factory.test.js / report-summary.test.js
 └── .github/workflows/playwright.yml
@@ -85,6 +93,8 @@ npm run test:visual               # visual regression (first run: --update-snaps
 npm run test:cross-browser        # chromium + firefox + webkit + mobile-chrome
 npm run report                    # open HTML report
 npm run summary                   # pass/fail/flaky + slowest tests (after a run)
+npm run flaky -- --demo           # flaky detector on synthetic history
+npm run prioritize -- --changed "pages/LoginPage.js,src/generator.js"  # what to run first
 ```
 
 ### AI test-case generation
@@ -136,6 +146,49 @@ labels — paste it into Jira as-is. With an AI key set, the summary is
 polished and a likely root cause is added; without one it is fully
 rule-based.
 
+### Flaky test detection
+
+Feed the detector one Playwright JSON report per run (save
+`test-results/results.json` as a CI artifact each run):
+
+```bash
+npm run flaky -- run1.json run2.json run3.json run4.json run5.json
+npm run flaky -- --demo            # try it on synthetic history
+npm run flaky -- --fail-on-flaky run*.json   # exit 1 if anything flakes (CI gate)
+```
+
+Each test is classified **stable-pass**, **stable-fail** or **flaky**
+with a flakiness score (fail rate across mixed runs; a fail-then-pass
+retry counts as a failed run) and a recommended action. Flaky tests
+scoring 30%+ are recommended for quarantine from the CI gate with the
+likely root cause (locator / timing / environment, via the failure
+analyzer). A consistently failing test is a real bug until proven
+otherwise — it is never quarantined. The report is also written to
+`output/flaky-report.md`.
+
+### AI test prioritization
+
+```bash
+npm run prioritize -- --changed "pages/LoginPage.js,src/generator.js"
+# 1. [score 110] tests/generator.test.js (unit)
+#      - imports changed module generator.js
+#      - unit test for generator.js
+# 2. [score 45] tests/test-prioritizer.test.js (unit)
+# 3. [score 40] tests/e2e/login.spec.js (e2e)
+#      - auth/login change -> e2e tests
+# 4. [score 35] tests/visual/homepage.visual.spec.js (visual)
+# Run these first:
+#   node --test tests/generator.test.js ... && npx playwright test tests/e2e/login.spec.js ...
+```
+
+Scoring is rule-based first: real import dependencies, unit test
+named after the changed module, and area/keyword impact rules
+(login/auth -> e2e login specs, contract/schema -> API specs,
+visual/css -> visual specs, shared page-object/fixture/config ->
+broad e2e impact). With a Groq/Gemini/OpenAI key set, AI re-ranks
+the candidates with a reason per test; without one the rule ranking
+stands. With no `--changed`, it falls back to `git diff --name-only HEAD`.
+
 ## Design decisions
 
 - **Healing is logged, not silent** — every heal is recorded so the
@@ -156,13 +209,23 @@ rule-based.
   cross-browser/mobile matrix runs locally or before release.
 - **Visual diffs are reviewed, not auto-accepted** — 1% pixel tolerance
   for rendering noise, animations disabled, baselines updated manually.
+- **Quarantine is measured, not vibes** — a test leaves the CI gate
+  only when run history proves it flakes (30%+ fail rate); a
+  consistently failing test stays red, because hiding a real
+  regression is worse than a noisy suite. Quarantined tests need an
+  owner and a fix, or they get deleted.
+- **Prioritize by dependency, not by folder** — changed-file impact
+  comes from real imports first, then area/keyword rules, then AI
+  re-ranking; the full suite still runs in CI, prioritization only
+  decides what gives feedback first.
 
 ## Roadmap
 
 - [ ] Page Object generation from a live page (Playwright codegen + AI cleanup)
 - [ ] Jira integration: generate cases directly from a ticket
 - [ ] AI summary of visual diffs (what changed, in words)
-- [ ] Flakiness dashboard from CI history
+- [x] Flaky test detector from CI run history (CLI + Markdown report)
+- [ ] Flakiness dashboard from CI history (trend over time)
 
 ## Author
 
