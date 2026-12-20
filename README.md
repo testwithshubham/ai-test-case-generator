@@ -14,6 +14,7 @@ test-case design time by 40% and regression effort by 35%).
 | 🤖 **AI Test Case Generator** | Turns a user story into structured test cases (positive / negative / edge / UI / API) + a ready Playwright spec |
 | 🩹 **Self-Healing Locators** | When a selector breaks, falls back through test-id → role → placeholder → text → AI-suggested selector, and logs every heal |
 | 🔍 **AI Failure Analyzer** | Classifies failures as **bug / flaky / environment / locator** with a suggested action and optional AI root-cause explanation |
+| 🐞 **AI Bug Report Generator** | Turns a failed test into a ready-to-file Jira-style defect — summary, severity/priority, environment, steps, expected vs actual, suggested assignee. One command converts every failure in a Playwright run into `output/bugs/*.md` |
 | 🧱 **Page Object Model** | `BasePage` + page objects, custom fixtures, central test data |
 | 🌐 **E2E + API tests** | Real runnable tests against saucedemo.com and JSONPlaceholder |
 | 📸 **Visual Testing** | `toHaveScreenshot` baselines for the login page/form/error state + a dependency-free PNG diff helper for CI triage |
@@ -44,6 +45,9 @@ Free AI included: works with **Groq** or **Gemini** free API keys
 │   ├── self-healing.js         # locator healing strategies + AI suggestion
 │   ├── failure-analyzer.js     # failure classification + AI explanation
 │   ├── analyze.js              # CLI for the failure analyzer
+│   ├── bug-report.js           # failed test -> Jira-style bug report
+│   ├── bug-report-cli.js       # CLI for the bug report generator
+│   ├── failed-to-bugs.js       # Playwright JSON results -> output/bugs/*.md
 │   ├── visual-diff.js          # PNG dimension/size/diff-% helper (no deps)
 │   ├── contract-validator.js   # API response schema validation
 │   ├── report-summary.js       # pass/fail/flaky + slowest from JSON report
@@ -56,6 +60,7 @@ Free AI included: works with **Groq** or **Gemini** free API keys
 │   ├── generator.test.js       # unit tests
 │   ├── self-healing.test.js    # unit tests (fake page)
 │   ├── failure-analyzer.test.js
+│   ├── bug-report.test.js      # severity mapping, markdown, failures->bugs
 │   ├── visual-diff.test.js / contract-validator.test.js
 │   └── data-factory.test.js / report-summary.test.js
 └── .github/workflows/playwright.yml
@@ -108,12 +113,39 @@ npm run analyze -- "Timeout waiting for locator('#login')" "login test"
 
 With a Groq/Gemini/OpenAI key set, you also get an AI root-cause explanation.
 
+### AI bug report generation
+
+A failed test becomes a Jira-ready defect — severity and owner are
+derived from the failure category (a locator break is Minor QA debt,
+an HTTP 500 assertion is Critical for the product team):
+
+```bash
+# One failure -> output/bug-report.md
+npm run bug-report -- --title "valid login redirects to inventory" \
+  --error "expect(received).toBe(expected) Expected: 200 Received: 500" \
+  --url https://www.saucedemo.com \
+  --steps "Open login page; Enter valid credentials; Click Login"
+
+# Every failure in the last Playwright run -> output/bugs/bug-001-*.md
+npm run bugs-from-results
+```
+
+Each report has summary, severity, priority, environment, steps to
+reproduce, expected vs actual, error details, suggested assignee and
+labels — paste it into Jira as-is. With an AI key set, the summary is
+polished and a likely root cause is added; without one it is fully
+rule-based.
+
 ## Design decisions
 
 - **Healing is logged, not silent** — every heal is recorded so the
   primary selector gets fixed permanently instead of rotting.
 - **Rules before AI** — failure classification is deterministic and
   free; AI only adds explanation when a key is available.
+- **Severity follows the category** — bug reports route locator/flaky
+  failures to QA as Minor debt and reserve Critical for product
+  breakage (HTTP 500, payment, login blocked), so the backlog stays
+  signal, not noise.
 - **No lock-in** — any OpenAI-compatible provider works; everything
   degrades gracefully with no key at all.
 - **Seeded test data** — factory data is deterministic, so a failure

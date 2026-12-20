@@ -4,6 +4,13 @@
 //  2. Demo mode - rule-based generation, no API key needed (great for trying it out).
 
 const CATEGORIES = ["positive", "negative", "edge", "ui", "api"];
+// OpenAI-compatible providers. Groq and Gemini have free tiers (no card).
+const PROVIDERS = {
+  groq: { url: "https://api.groq.com/openai/v1/chat/completions", model: "openai/gpt-oss-120b" },
+  gemini: { url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", model: "gemini-2.5-flash" },
+  openai: { url: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini" },
+};
+
 
 export function buildPrompt(story, count) {
   const howMany = count
